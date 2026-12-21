@@ -4,6 +4,24 @@ import torch
 from ultralytics import YOLO
 
 
+# ============================================================
+# Training Configuration (Default: YOLO26s-P2CA @ 960x960)
+# Sized for 16 GB VRAM GPUs (e.g., RTX 5070 Ti / RTX 4080).
+# For 4-8 GB GPUs, lower BATCH to 4 (or 2) and IMGSZ to 640.
+# To run the standard YOLO26s baseline without P2CA, set:
+#   MODEL_YAML = "yolo26s.pt"
+# ============================================================
+MODEL_YAML = "models/yolo26s_p2_coordatt.yaml"
+PRETRAINED_WEIGHTS = "yolo26s.pt"
+DATA_YAML = "datasets/combined.yaml"
+IMGSZ = 960
+BATCH = 8
+EPOCHS = 80
+PATIENCE = 20
+WORKERS = 4
+RUN_NAME = "yolo26s_p2_coordatt_960"
+
+
 def apply_class_weights(trainer):
     weights = [
         1.2,  # 0: pedestrian
@@ -21,10 +39,10 @@ def apply_class_weights(trainer):
 
 
 def main():
-    data_yaml = Path("datasets/combined.yaml")
-    if not data_yaml.exists():
-        print("Dataset config not found:", data_yaml)
-        print("See README.md for how to structure your datasets folder.")
+    data_path = Path(DATA_YAML)
+    if not data_path.exists():
+        print("Dataset config not found:", data_path)
+        print("Run `python scripts/prepare_datasets.py` first to download and prepare the datasets.")
         return
 
     if torch.cuda.is_available():
@@ -35,18 +53,20 @@ def main():
         device = "cpu"
         print("CUDA not available, using CPU")
 
-    model = YOLO("models/yolo26n_p2_coordatt.yaml")
-    model.load("yolo26n.pt")
+    model = YOLO(MODEL_YAML)
+    if MODEL_YAML.endswith(".yaml"):
+        model.load(PRETRAINED_WEIGHTS)
+
     model.add_callback("on_pretrain_routine_end", apply_class_weights)
 
     results = model.train(
-        data=str(data_yaml),
-        epochs=80,
-        patience=20,
-        batch=8,
-        imgsz=640,
+        data=str(data_path),
+        epochs=EPOCHS,
+        patience=PATIENCE,
+        batch=BATCH,
+        imgsz=IMGSZ,
         device=device,
-        workers=4,
+        workers=WORKERS,
         optimizer="auto",
         amp=True,
         hsv_h=0.005,
@@ -58,7 +78,7 @@ def main():
         mosaic=1.0,
         close_mosaic=10,
         project="runs/yolo26_p2ca",
-        name="yolo26n_p2_coordatt_cw",
+        name=RUN_NAME,
         save=True,
         plots=True,
     )

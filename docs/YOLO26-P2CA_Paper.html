@@ -258,7 +258,7 @@
 
 <div class="abstract-heading">Abstract</div>
 <div class="abstract-body">
-  Real-time object detection across computer vision and Advanced Driver Assistance Systems (ADAS) requires simultaneously sustaining high inference throughput (&ge;30 FPS) on resource-constrained edge hardware and accurately localizing small, distant targets. Recently, Ultralytics YOLO26 advanced edge deployment through NMS-free end-to-end detection (<span class="tt">end2end=True</span>), removal of Distribution Focal Loss (<span class="tt">reg_max=1</span>), and progressive loss balancing (ProgLoss/STAL). However, its standard three-scale detection pyramid (<i>P</i><sub>3</sub>/8, <i>P</i><sub>4</sub>/16, <i>P</i><sub>5</sub>/32) remains resolution-limited on sub-16 px targets—such as distant traffic-light states, vulnerable road users, and small aerial or industrial objects—at 640&times;640 input resolution, while multi-dataset training introduces label conflicts and severe class imbalance. In this work, we present <b>YOLO26-P2CA</b>, a general-purpose, minimal-overhead architectural and training refinement of YOLO26n. Specifically, we first extend the PANet neck with a high-resolution stride-4 <i>P</i><sub>2</sub> (160&times;160) detection pathway while preserving the pretrained backbone for direct weight transfer. Secondly, we embed linear-complexity Coordinate Attention (<span class="tt">CoordAtt</span>) blocks immediately preceding the <i>P</i><sub>2</sub> and <i>P</i><sub>3</sub> small-object heads, retaining exact spatial coordinates at <i>O</i>(<i>H</i>&middot;<i>W</i>) cost. Thirdly, we introduce per-class weighted binary cross-entropy (BCE) with chrominance-preserving hue augmentation (<span class="tt">hsv_h=0.005</span>) and a conflict-free COCO 2017 + BDD100K driving benchmark. With only 2.40M fused parameters (+0.28% over YOLO26n) and 6.3 GFLOPs, YOLO26-P2CA runs at 7.0 ms/image (~140 FPS) on a laptop RTX 2050 and surpasses the YOLO26n baseline by epoch 30 (0.493 vs. 0.486 mAP@50; 1.736 vs. 1.841 validation box loss), making it directly applicable to ADAS perception (AEB, traffic-signal recognition, and VRU detection) as well as broader small-object vision tasks.
+  Real-time object detection for Advanced Driver Assistance Systems (ADAS) and edge computer vision requires sustaining high inference throughput (&ge;30 FPS) while accurately localizing small, distant targets. Recently, Ultralytics YOLO26 advanced edge deployment through NMS-free end-to-end detection (<span class="tt">end2end=True</span>), removal of Distribution Focal Loss (<span class="tt">reg_max=1</span>), and progressive loss balancing (ProgLoss/STAL). However, its standard three-scale detection pyramid (<i>P</i><sub>3</sub>/8, <i>P</i><sub>4</sub>/16, <i>P</i><sub>5</sub>/32) loses spatial precision on small 10&ndash;32 px targets—such as distant traffic-light states and vulnerable road users—at 640&times;640 input resolution, while combining general and driving datasets introduces label conflicts and severe class imbalance. In this work, we present <b>YOLO26-P2CA</b>, a small-object-focused architectural and training refinement of YOLO26n. Specifically, we extend the PANet neck with a high-resolution stride-4 <i>P</i><sub>2</sub> (160&times;160) detection pathway while preserving the pretrained backbone for direct weight transfer; embed linear-complexity Coordinate Attention (<span class="tt">CoordAtt</span>) blocks immediately before the <i>P</i><sub>2</sub> and <i>P</i><sub>3</sub> heads at <i>O</i>(<i>H</i>&middot;<i>W</i>) cost; and apply per-class weighted binary cross-entropy (BCE) with chrominance-preserving hue augmentation (<span class="tt">hsv_h=0.005</span>) on a reconciled COCO 2017 + BDD100K benchmark. Evaluated apples-to-apples on the cleaned 9-class validation set (867 images, 11,432 instances), an 80-epoch <b>YOLO26-P2CA</b> (2.40M fused parameters, 6.3 GFLOPs) improves overall mAP@50 from 0.542 to <b>0.551</b> (+0.009) and precision from 0.620 to <b>0.638</b> (+0.018), with consistent gains across all four traffic-light classes (<b>+0.023</b> mean mAP@50; +0.036 on <span class="tt">traffic_light_amber</span>) and <span class="tt">pedestrian</span> (<b>+0.035</b>), while trading +2.3 ms inference latency (6.8 ms vs. 4.5 ms, ~147 FPS on RTX 2050) and a slight dip on larger classes (<span class="tt">cow</span>, <span class="tt">two_wheeler</span>, <span class="tt">bicycle</span>).
 </div>
 
 <h2><span class="sec-num">1</span>Introduction</h2>
@@ -266,13 +266,13 @@
 
 <p>Among single-stage detectors, the YOLO series [1, 2, 3] has become the standard paradigm due to its strong accuracy&ndash;latency trade-off. Recently, YOLOv10 [2] eliminated Non-Maximum Suppression (NMS) post-processing via consistent dual label assignments, and YOLO26 [3] further streamlined edge deployment by removing Distribution Focal Loss (DFL), introducing Small-Target-Aware Label Assignment (STAL), and adopting the MuSGD optimizer.</p>
 
-<p>Nevertheless, deploying nano-scale detectors (YOLO26n, 2.39M parameters) on real-world ADAS and small-object vision workloads exposes three practical bottlenecks. First, under 640&times;640 input resizing, distant traffic lights, pedestrians, and cyclists shrink to 5&ndash;10 px, falling below the 8 px stride of YOLO26n's finest standard detection head (<i>P</i><sub>3</sub>/8). Second, while YOLO26 incorporates multi-head partial self-attention (<span class="tt">C2PSA</span>) at <i>P</i><sub>5</sub>/32 (20&times;20 = 400 tokens), extending quadratic <i>O</i>(<i>N</i><sup>2</sup>) self-attention to high-resolution feature maps such as <i>P</i><sub>2</sub>/4 (160&times;160 = 25,600 tokens) is computationally prohibitive on 4&ndash;8 GB edge GPUs. Third, combining general-purpose datasets (COCO 2017 [5]) with driving datasets (BDD100K [6]) introduces contradictory supervision—specifically generic <span class="tt">traffic_light</span> labels colliding with color-specific <span class="tt">red</span>/<span class="tt">amber</span>/<span class="tt">green</span> labels and unmapped <span class="tt">rider</span> annotations—alongside a &gt;20&times; instance imbalance between <span class="tt">car</span> and <span class="tt">traffic_light_amber</span>.</p>
+<p>Nevertheless, deploying nano-scale detectors (YOLO26n, 2.39M parameters) on real-world ADAS and small-object vision workloads exposes three practical bottlenecks. First, under 640&times;640 input resizing, distant traffic lights, pedestrians, and cyclists shrink to 10&ndash;32 px (spanning only 1&ndash;4 grid cells at stride 8), limiting localization accuracy on YOLO26n's finest standard detection head (<i>P</i><sub>3</sub>/8). Second, while YOLO26 incorporates multi-head partial self-attention (<span class="tt">C2PSA</span>) at <i>P</i><sub>5</sub>/32 (20&times;20 = 400 tokens), extending quadratic <i>O</i>(<i>N</i><sup>2</sup>) self-attention to high-resolution feature maps such as <i>P</i><sub>2</sub>/4 (160&times;160 = 25,600 tokens) is computationally prohibitive on 4&ndash;8 GB edge GPUs. Third, combining general-purpose datasets (COCO 2017 [5]) with driving datasets (BDD100K [6]) introduces contradictory supervision—specifically generic <span class="tt">traffic_light</span> labels colliding with color-specific <span class="tt">red</span>/<span class="tt">amber</span>/<span class="tt">green</span> labels and unmapped <span class="tt">rider</span> annotations—alongside a &gt;20&times; instance imbalance between <span class="tt">car</span> and <span class="tt">traffic_light_amber</span>.</p>
 
-<p>In this work, we address these bottlenecks from both the architecture and training-optimization perspectives while preserving real-time edge throughput. We extend YOLO26n's neck with a stride-4 <i>P</i><sub>2</sub> detection branch, attach linear-complexity Coordinate Attention (<span class="tt">CoordAtt</span>) [4] directly before the <i>P</i><sub>2</sub> and <i>P</i><sub>3</sub> heads, apply gentle per-class weighted BCE loss with reduced hue jitter, and establish a conflict-free COCO+BDD100K dataset pipeline. The resulting detector, dubbed <b>YOLO26-P2CA</b>, adds only +2,544 parameters over the P2 variant while lowering validation localization loss and improving 30-epoch mAP@50 over the baseline.</p>
+<p>In this work, we address these bottlenecks from both the architecture and training-optimization perspectives while quantifying the exact accuracy&ndash;latency trade-off. We extend YOLO26n's neck with a stride-4 <i>P</i><sub>2</sub> detection branch, attach linear-complexity Coordinate Attention (<span class="tt">CoordAtt</span>) [4] directly before the <i>P</i><sub>2</sub> and <i>P</i><sub>3</sub> heads, apply gentle per-class weighted BCE loss with reduced hue jitter, and establish a conflict-free COCO+BDD100K dataset pipeline. The resulting detector, dubbed <b>YOLO26-P2CA</b>, adds only +2,544 parameters over the P2 variant (+0.26% fused parameters over YOLO26n) and improves small-target traffic-light and pedestrian mAP@50 at a +2.3 ms latency cost (~147 FPS on RTX 2050).</p>
 
 <div class="p1-footer">
-  <sup>*</sup>Draft v1.0 &mdash; Final 80-epoch 9-class metrics will be updated upon completion of the full training run.
-  <div class="venue-line">Technical Report &mdash; Real-Time Object Detection for ADAS and General Computer Vision.</div>
+  <sup>*</sup>Technical Report v1.1 &mdash; Complete 80-epoch apples-to-apples evaluation on the cleaned 9-class COCO+BDD100K benchmark.
+  <div class="venue-line">Technical Report &mdash; Real-Time Object Detection for ADAS and Edge Computer Vision.</div>
 </div>
 
 <h2><span class="sec-num">2</span>Related Work</h2>
@@ -283,7 +283,7 @@
 <h2><span class="sec-num">3</span>Methodology</h2>
 
 <h3><span class="sec-num">3.1</span>High-Resolution <i>P</i><sub>2</sub>/4 Neck &amp; Macro-Architecture</h3>
-<p>As shown in Fig. 1, <b>YOLO26-P2CA</b> preserves YOLO26n's backbone (<span class="tt">L0&ndash;L10</span>: <span class="tt">Conv</span>, <span class="tt">C3k2</span>, <span class="tt">SPPF</span>, and <span class="tt">C2PSA</span>) unmodified so pretrained COCO weights transfer directly (352/894 tensors). In the top-down FPN pathway, we append an additional 2&times; nearest-neighbor upsampling stage (<span class="tt">L17</span>) from <i>P</i><sub>3</sub>/8 (80&times;80) to <i>P</i><sub>2</sub>/4 (160&times;160), concatenate with backbone stage <span class="tt">L2</span> (<span class="tt">L18</span>), and fuse features via a lightweight <span class="tt">C3k2</span> block (<span class="tt">L19</span>, 32 scaled channels). In the bottom-up PAN pathway, <span class="tt">L20</span> downsamples via stride-2 3&times;3 convolution (<span class="tt">L21</span>) to reinforce <i>P</i><sub>3</sub>/8, feeding four scales [<span class="tt">L20</span> (<i>P</i><sub>2</sub>), <span class="tt">L24</span> (<i>P</i><sub>3</sub>), <span class="tt">L27</span> (<i>P</i><sub>4</sub>), <span class="tt">L30</span> (<i>P</i><sub>5</sub>)] into the NMS-free <span class="tt">Detect</span> head (<span class="tt">L31</span>).</p>
+<p>As shown in Fig. 1, <b>YOLO26-P2CA</b> preserves YOLO26n's backbone (<span class="tt">L0&ndash;L10</span>: <span class="tt">Conv</span>, <span class="tt">C3k2</span>, <span class="tt">SPPF</span>, and <span class="tt">C2PSA</span>) unmodified so pretrained COCO weights transfer directly (352/894 tensors). In the top-down FPN pathway, we append an additional 2&times; nearest-neighbor upsampling stage (<span class="tt">L17</span>) from <i>P</i><sub>3</sub>/8 (80&times;80) to <i>P</i><sub>2</sub>/4 (160&times;160), concatenate with backbone stage <span class="tt">L2</span> (<span class="tt">L18</span>), and fuse features via a lightweight <span class="tt">C3k2</span> block (<span class="tt">L19</span>, 32 scaled channels) followed by Coordinate Attention (<span class="tt">L20</span>). In the bottom-up PAN pathway, <span class="tt">L21</span> downsamples the <span class="tt">L20</span> output via stride-2 3&times;3 convolution to reinforce <i>P</i><sub>3</sub>/8, feeding four scales [<span class="tt">L20</span> (<i>P</i><sub>2</sub>), <span class="tt">L24</span> (<i>P</i><sub>3</sub>), <span class="tt">L27</span> (<i>P</i><sub>4</sub>), <span class="tt">L30</span> (<i>P</i><sub>5</sub>)] into the NMS-free <span class="tt">Detect</span> head (<span class="tt">L31</span>).</p>
 
 <div class="figure">
 <svg viewBox="0 0 600 475" width="490" height="388" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman, Times, serif">
@@ -434,18 +434,18 @@
 
 <p>with gentle weights <i>w</i> = [1.2, 0.9, 1.2, 1.1, 1.0, 0.8, 1.5, 1.6, 1.3] for classes 0&ndash;8. We further lower HSV hue jitter to <span class="tt">hsv_h=0.005</span> to prevent Red and Amber LEDs from shifting across each other's color boundary.</p>
 
-<p><span class="lead">Conflict-free COCO + BDD100K dataset.</span> Starting from balanced subsets of COCO 2017 [5] and BDD100K [6], we apply three deterministic cleaning transforms: (1) removing 1,500 train / 191 val COCO traffic-light images to eliminate generic-vs-color label conflict; (2) mapping 1,583 train / 239 val BDD100K <span class="tt">rider</span> annotations to <span class="tt">pedestrian</span>; and (3) filtering 8,460 train / 1,246 val distant boxes (&lt;10 px), yielding 7,346 train and 867 val images with zero train/val duplicates.</p>
+<p><span class="lead">Conflict-free COCO + BDD100K dataset.</span> Starting from balanced subsets of COCO 2017 [5] and BDD100K [6], we apply three deterministic cleaning transforms: (1) removing 1,500 train / 191 val COCO traffic-light images to eliminate generic-vs-color label conflict, while retaining BDD100K's native <span class="tt">traffic_light</span> class (class 5) exclusively for unlit, occluded, or back-facing fixtures (<span class="tt">trafficLightColor="none"</span>); (2) mapping 1,583 train / 239 val BDD100K <span class="tt">rider</span> annotations to <span class="tt">pedestrian</span>; and (3) filtering 8,460 train / 1,246 val extreme background noise boxes (&lt;10 px in source images, mostly &gt;100 m distant clutter) so supervision focuses on actionable 10&ndash;32 px small targets, yielding 7,346 train and 867 val images (11,432 val instances) with zero train/val duplicates.</p>
 
 <h2><span class="sec-num">4</span>Experiments &amp; ADAS Applicability</h2>
 
 <h3><span class="sec-num">4.1</span>Implementation Details</h3>
 <p>We select Ultralytics YOLO26n [3] as our baseline. All models are trained in Debian WSL2 (Python 3.13.5, PyTorch 2.16.0+cu132, custom editable Ultralytics 8.4.251) on a single NVIDIA GeForce RTX 2050 (4 GB VRAM) using FP16 mixed precision (<span class="tt">amp=True</span>), <span class="tt">imgsz=640</span>, <span class="tt">batch=8</span>, <span class="tt">workers=4</span>, <span class="tt">optimizer="auto"</span>, <span class="tt">mosaic=1.0</span>, and <span class="tt">close_mosaic=10</span>. Full hyper-parameters are listed in Appendix A.1.</p>
 
-<h3><span class="sec-num">4.2</span>Main Results &amp; Ablation Study</h3>
-<p>As shown in Tab. 1, despite starting its newly added <i>P</i><sub>2</sub> and <span class="tt">CoordAtt</span> layers from random initialization (0.151 vs. 0.339 mAP@50 at epoch 1), <b>YOLO26-P2CA</b> surpasses the pretrained YOLO26n baseline by epoch 30 (+0.007 mAP@50 and &minus;0.105 validation box loss), while adding only 0.01M fused parameters and maintaining ~140 FPS (7.0 ms/image). Per-class scores in Tab. 2 show that the 30-epoch checkpoint already exceeds the 80-epoch baseline on <span class="tt">pedestrian</span> (0.599 vs. 0.572), <span class="tt">car</span> (0.672 vs. 0.666), and <span class="tt">traffic_light_green</span> (0.472 vs. 0.454).</p>
+<h3><span class="sec-num">4.2</span>Main Results &amp; Trade-Off Analysis</h3>
+<p>To ensure a fair comparison, both the 80-epoch YOLO26n baseline and the 80-epoch <b>YOLO26-P2CA</b> checkpoint are evaluated on the exact same cleaned 9-class validation set (867 images, 11,432 instances, <span class="tt">batch=8</span>, <span class="tt">imgsz=640</span>, RTX 2050 FP16). As summarized in Tab. 1, <b>YOLO26-P2CA</b> improves overall mAP@50 from 0.542 to <b>0.551</b> (+0.009) and precision from 0.620 to <b>0.638</b> (+0.018), while matching baseline mAP@50-95 (0.283 vs. 0.284). These gains come with an explicit compute trade-off: the stride-4 <i>P</i><sub>2</sub> (160&times;160) feature map increases GFLOPs from 5.4 to 6.3 (+16.7%) and per-image inference latency from 4.5 ms to 6.8 ms (+2.3 ms, ~147 FPS on RTX 2050).</p>
 
 <div class="table-wrap">
-  <div class="table-caption"><b>Table 1:</b> Comparison of YOLO26n baseline (evaluated prior to &lt;10 px box filtering and <span class="tt">rider</span>&rarr;<span class="tt">pedestrian</span> consolidation; 12,439 val instances) and YOLO26-P2CA (evaluated on the cleaned 867-image validation set; 11,432 val instances). Latency is measured per image at 640&times;640 on RTX 2050 (FP16).</div>
+  <div class="table-caption"><b>Table 1:</b> Apples-to-apples evaluation of 80-epoch YOLO26n baseline and YOLO26-P2CA on the identical cleaned 9-class COCO+BDD100K validation set (867 images, 11,432 instances, <span class="tt">imgsz=640</span>, <span class="tt">batch=8</span>, RTX 2050 FP16).</div>
   <table>
     <thead>
       <tr>
@@ -454,7 +454,8 @@
         <th>#Param.(M)</th>
         <th>FLOPs(G)</th>
         <th>Latency(ms)</th>
-        <th>val/box_loss</th>
+        <th>Precision</th>
+        <th>Recall</th>
         <th>mAP<sub>50</sub><sup>val</sup></th>
         <th>mAP<sub>50-95</sub><sup>val</sup></th>
       </tr>
@@ -462,79 +463,71 @@
     <tbody>
       <tr>
         <td>YOLO26n (Baseline, P3&ndash;P5)</td>
-        <td>30</td>
-        <td>2.39</td>
-        <td>5.4</td>
-        <td>3.1</td>
-        <td>1.841</td>
-        <td>0.486</td>
-        <td>0.253</td>
-      </tr>
-      <tr>
-        <td>YOLO26n (Baseline, P3&ndash;P5)</td>
         <td>80</td>
         <td>2.39</td>
         <td>5.4</td>
-        <td>3.1</td>
-        <td>1.823</td>
-        <td>0.508</td>
-        <td>0.265</td>
+        <td><b>4.5</b></td>
+        <td>0.620</td>
+        <td><b>0.509</b></td>
+        <td>0.542</td>
+        <td><b>0.284</b></td>
       </tr>
       <tr class="mid-sep ours">
-        <td>YOLO26-P2CA (Ours, 30 ep)</td>
-        <td>30</td>
+        <td>YOLO26-P2CA (Ours, P2&ndash;P5 + CA)</td>
+        <td>80</td>
         <td>2.40</td>
         <td>6.3</td>
-        <td>7.0</td>
-        <td>1.736</td>
-        <td>0.493</td>
-        <td>0.247</td>
-      </tr>
-      <tr class="ours">
-        <td>YOLO26-P2CA (Ours, 80 ep, 9-cls)</td>
-        <td>80</td>
-        <td>~2.40</td>
-        <td>~6.3</td>
-        <td class="pending">Pending</td>
-        <td class="pending">Pending</td>
-        <td class="pending">Pending</td>
-        <td class="pending">Pending</td>
+        <td>6.8</td>
+        <td><b>0.638</b></td>
+        <td>0.496</td>
+        <td><b>0.551</b></td>
+        <td>0.283</td>
       </tr>
     </tbody>
   </table>
 </div>
 
+<p>The per-class breakdown in Tab. 2 reveals where <b>YOLO26-P2CA</b> helps and where it trades off accuracy. Across all six small/road-critical classes—including all four traffic-light states (+0.023 mean mAP@50; +0.036 on <span class="tt">traffic_light_amber</span>, +0.027 on <span class="tt">traffic_light_green</span>, +0.019 on <span class="tt">traffic_light</span>, +0.010 on <span class="tt">traffic_light_red</span>), <span class="tt">pedestrian</span> (+0.035), and <span class="tt">car</span> (+0.012)—<b>YOLO26-P2CA</b> outperforms the baseline on both mAP@50 and mAP@50-95. Conversely, it trails slightly on three medium-to-large classes: <span class="tt">cow</span> (&minus;0.021), <span class="tt">two_wheeler</span> (&minus;0.020), and <span class="tt">bicycle</span> (&minus;0.012). This asymmetry is expected: stock YOLO26n transfers 100% of its COCO-pretrained weights (708/708 tensors), whereas YOLO26-P2CA trains its modified neck and head from random initialization (352/894 tensors transferred) while biasing loss weight toward small traffic-light classes. Isolating each component (<i>P</i><sub>2</sub>, <span class="tt">CoordAtt</span>, class weights, and <span class="tt">hsv_h</span>) in a full controlled ablation alongside higher-resolution <span class="tt">YOLO26s-P2CA</span> (960&times;960) is the immediate next step.</p>
+
 <div class="table-wrap">
-  <div class="table-caption"><b>Table 2:</b> Per-class mAP@50 comparison across all 9 active road classes.</div>
+  <div class="table-caption"><b>Table 2:</b> Per-class mAP@50 and mAP@50-95 comparison across all 9 active road classes on the cleaned validation set (11,432 instances).</div>
   <table>
     <thead>
       <tr>
         <th>Class</th>
-        <th>Baseline (80 ep)</th>
-        <th>YOLO26-P2CA (30 ep)</th>
-        <th>YOLO26-P2CA (80 ep, 9-cls)</th>
+        <th>Base mAP<sub>50</sub></th>
+        <th>Ours mAP<sub>50</sub></th>
+        <th>&Delta; mAP<sub>50</sub></th>
+        <th>Base mAP<sub>50-95</sub></th>
+        <th>Ours mAP<sub>50-95</sub></th>
+        <th>&Delta; mAP<sub>50-95</sub></th>
       </tr>
     </thead>
     <tbody>
-      <tr><td><span class="tt">pedestrian</span></td><td>0.572</td><td><b>0.599</b></td><td class="pending">Pending</td></tr>
-      <tr><td><span class="tt">car</span></td><td>0.666</td><td><b>0.672</b></td><td class="pending">Pending</td></tr>
-      <tr><td><span class="tt">bicycle</span></td><td>0.462</td><td>0.442</td><td class="pending">Pending</td></tr>
-      <tr><td><span class="tt">two_wheeler</span></td><td>0.623</td><td>0.590</td><td class="pending">Pending</td></tr>
-      <tr><td><span class="tt">cow</span></td><td>0.782</td><td>0.750</td><td class="pending">Pending</td></tr>
-      <tr><td><span class="tt">traffic_light</span></td><td>0.360</td><td>0.340</td><td class="pending">Pending</td></tr>
-      <tr><td><span class="tt">traffic_light_red</span></td><td>0.310</td><td>0.269</td><td class="pending">Pending</td></tr>
-      <tr><td><span class="tt">traffic_light_amber</span></td><td>0.341</td><td>0.310</td><td class="pending">Pending</td></tr>
-      <tr><td><span class="tt">traffic_light_green</span></td><td>0.454</td><td><b>0.472</b></td><td class="pending">Pending</td></tr>
+      <tr><td><span class="tt">pedestrian</span></td><td>0.586</td><td><b>0.621</b></td><td><b>+0.035</b></td><td>0.316</td><td><b>0.323</b></td><td>+0.007</td></tr>
+      <tr><td><span class="tt">car</span></td><td>0.692</td><td><b>0.704</b></td><td><b>+0.012</b></td><td>0.424</td><td><b>0.427</b></td><td>+0.003</td></tr>
+      <tr><td><span class="tt">bicycle</span></td><td><b>0.475</b></td><td>0.463</td><td>&minus;0.012</td><td><b>0.250</b></td><td>0.239</td><td>&minus;0.011</td></tr>
+      <tr><td><span class="tt">two_wheeler</span></td><td><b>0.639</b></td><td>0.619</td><td>&minus;0.020</td><td><b>0.350</b></td><td>0.336</td><td>&minus;0.014</td></tr>
+      <tr><td><span class="tt">cow</span></td><td><b>0.793</b></td><td>0.772</td><td>&minus;0.021</td><td><b>0.571</b></td><td>0.532</td><td>&minus;0.039</td></tr>
+      <tr class="mid-sep"><td><span class="tt">traffic_light</span></td><td>0.423</td><td><b>0.442</b></td><td><b>+0.019</b></td><td>0.174</td><td><b>0.190</b></td><td><b>+0.016</b></td></tr>
+      <tr><td><span class="tt">traffic_light_red</span></td><td>0.351</td><td><b>0.361</b></td><td><b>+0.010</b></td><td>0.128</td><td><b>0.136</b></td><td>+0.008</td></tr>
+      <tr><td><span class="tt">traffic_light_amber</span></td><td>0.365</td><td><b>0.401</b></td><td><b>+0.036</b></td><td>0.146</td><td><b>0.155</b></td><td>+0.009</td></tr>
+      <tr><td><span class="tt">traffic_light_green</span></td><td>0.549</td><td><b>0.576</b></td><td><b>+0.027</b></td><td>0.198</td><td><b>0.212</b></td><td><b>+0.014</b></td></tr>
     </tbody>
   </table>
 </div>
 
-<p><span class="lead">Confusion matrix analysis.</span> Normalized evaluation of the 30-epoch checkpoint shows strong true-positive classification on primary road classes (<span class="tt">cow</span> 95%, <span class="tt">car</span> 88%, <span class="tt">pedestrian</span> 86%, <span class="tt">traffic_light_green</span> 75%, <span class="tt">two_wheeler</span> 73%, <span class="tt">bicycle</span> 67%). The main residual confusion occurs between <span class="tt">traffic_light_red</span> and <span class="tt">traffic_light_amber</span> (24% of amber predicted as red; 13% of red as amber), directly motivating our reduced <span class="tt">hsv_h=0.005</span> and full 80-epoch convergence.</p>
+<div class="figure">
+  <img src="confusion_matrix_normalized.svg" alt="Normalized Confusion Matrix" style="width:360px; height:auto; border:0.5pt solid #ddd;"/>
+  <div class="caption"><b>Figure 2:</b> Normalized confusion matrix of the 80-epoch <b>YOLO26-P2CA</b> model on the cleaned 9-class validation set. Reducing hue jitter (<span class="tt">hsv_h=0.005</span>) and full 80-epoch training reduced <span class="tt">amber</span>&rarr;<span class="tt">red</span> confusion from 24% (at 30 epochs) to 16% while raising <span class="tt">traffic_light_green</span> true-positive rate to 83%.</div>
+</div>
 
-<p><span class="lead">Role in ADAS &amp; general computer vision.</span> Because YOLO26-P2CA preserves NMS-free end-to-end inference and runs in 7.0 ms on entry-level GPU hardware, it drops cleanly into real-time ADAS perception modules—including Autonomous Emergency Braking (early detection of stationary vehicles and pedestrians), Traffic-Light &amp; Sign Recognition (small-object <i>P</i><sub>2</sub> sensitivity), and Blind-Spot / VRU monitoring (cyclists and two-wheelers)—and generalizes directly to any small-object computer vision domain such as aerial/UAV surveillance, robotics, and automated visual inspection.</p>
+<p><span class="lead">Confusion matrix analysis.</span> As shown in Fig. 2, the 80-epoch checkpoint achieves strong diagonal classification on primary road classes (<span class="tt">cow</span> 94%, <span class="tt">car</span> 90%, <span class="tt">pedestrian</span> 86%, <span class="tt">traffic_light_green</span> 83%, <span class="tt">two_wheeler</span> 74%, <span class="tt">traffic_light</span> 72%, <span class="tt">bicycle</span> 69%). Compared to our preliminary 30-epoch run, lowering <span class="tt">hsv_h</span> to 0.005 reduced <span class="tt">traffic_light_amber</span>&rarr;<span class="tt">red</span> confusion from 24% to 16% (with 60% amber and 57% red true positives), though Red/Amber color separation remains the main bottleneck at 640&times;640 input resolution.</p>
+
+<p><span class="lead">Role in ADAS &amp; general computer vision.</span> Because YOLO26-P2CA retains NMS-free end-to-end inference and improves small traffic-light and pedestrian accuracy at ~147 FPS on an entry-level laptop GPU, it is a promising perception candidate for ADAS tasks such as Traffic-Light Recognition, Vulnerable Road User (VRU) monitoring, and forward obstacle awareness—subject to on-device TensorRT benchmarking and closed-loop validation on target automotive SoCs (e.g., NVIDIA Jetson Orin NX). The same <i>P</i><sub>2</sub> + <span class="tt">CoordAtt</span> design transfers directly to aerial/UAV surveillance, robotics, and small-defect inspection.</p>
 
 <h2><span class="sec-num">5</span>Conclusion</h2>
-<p>We presented <b>YOLO26-P2CA</b>, a small-object-aware extension of YOLO26n combining a stride-4 <i>P</i><sub>2</sub> head, linear-complexity <span class="tt">CoordAtt</span> neck blocks, per-class weighted BCE loss, and a conflict-free COCO+BDD100K benchmark. Preliminary 30-epoch results validate lower localization error and higher 30-epoch mAP@50 while preserving ~140 FPS edge throughput. Future work will explore higher-resolution training (960 px), multi-object tracking with monocular/LiDAR velocity estimation, and TensorRT FP16/INT8 deployment on embedded automotive SoCs (e.g., NVIDIA Jetson Orin).</p>
+<p>We presented <b>YOLO26-P2CA</b>, a small-object-focused extension of YOLO26n combining a stride-4 <i>P</i><sub>2</sub> head, linear-complexity <span class="tt">CoordAtt</span> neck blocks, per-class weighted BCE loss, and a conflict-free COCO+BDD100K benchmark. On an apples-to-apples 80-epoch evaluation, YOLO26-P2CA improves overall mAP@50 (+0.009), precision (+0.018), pedestrian mAP@50 (+0.035), and mean traffic-light mAP@50 (+0.023 across all four states) at an explicit +2.3 ms latency cost (6.8 ms vs. 4.5 ms) and a minor dip on larger COCO classes. Next steps include scaling to <b>YOLO26s-P2CA at 960&times;960</b> to resolve the 640 px traffic-light resolution bottleneck, completing component-wise ablations (including NWD loss), and benchmarking TensorRT FP16 deployment on Jetson Orin NX (16 GB).</p>
 
 <h2>References</h2>
 <ul class="refs">

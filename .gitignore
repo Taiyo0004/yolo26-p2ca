@@ -21,6 +21,7 @@ runs/
 *.mlpackage
 
 # Dataset media & caches (keep combined.yaml)
+datasets/_tmp_coco/
 datasets/*/images/
 datasets/*/labels/
 datasets/**/*.jpg
