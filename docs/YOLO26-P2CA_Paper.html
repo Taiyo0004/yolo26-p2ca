@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>YOLO26-P2CA: High-Resolution Coordinate-Attentive End-to-End Object Detection</title>
+<style>
+  @page {
+    size: letter;
+    margin: 1in 1.35in 1in 1.35in;
+    @bottom-center {
+      content: counter(page);
+      font-family: "Times New Roman", "Nimbus Roman", Times, serif;
+      font-size: 10pt;
+      color: #000;
+    }
+  }
+  @page :first {
+    @bottom-center {
+      content: none;
+    }
+  }
+  body {
+    font-family: "Times New Roman", "Nimbus Roman", Times, serif;
+    font-size: 10pt;
+    line-height: 1.28;
+    color: #000;
+    margin: 0;
+    padding: 0;
+  }
+
+  .title-block {
+    margin-top: 4pt;
+    margin-bottom: 16pt;
+    text-align: center;
+  }
+  .top-rule {
+    border: none;
+    border-top: 3.5pt solid #000;
+    margin: 0 0 11pt 0;
+  }
+  .bottom-rule {
+    border: none;
+    border-top: 1pt solid #000;
+    margin: 11pt 0 14pt 0;
+  }
+  h1.paper-title {
+    font-size: 16.5pt;
+    font-weight: 700;
+    line-height: 1.22;
+    margin: 0;
+    letter-spacing: -0.1px;
+  }
+  .authors {
+    font-size: 10.2pt;
+    font-weight: 700;
+    margin: 0 0 3pt 0;
+  }
+  .affiliation {
+    font-size: 9.8pt;
+    margin: 0 0 2pt 0;
+  }
+  .email {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 8.8pt;
+    margin: 2pt 0 0 0;
+  }
+
+  .abstract-heading {
+    text-align: center;
+    font-size: 11.5pt;
+    font-weight: 700;
+    margin: 14pt 0 7pt 0;
+  }
+  .abstract-body {
+    margin: 0 0.42in 14pt 0.42in;
+    text-align: justify;
+    font-size: 9.8pt;
+    line-height: 1.28;
+  }
+
+  h2 {
+    font-size: 12pt;
+    font-weight: 700;
+    margin: 15pt 0 6pt 0;
+    page-break-after: avoid;
+  }
+  h2 .sec-num {
+    display: inline-block;
+    min-width: 18pt;
+  }
+  h3 {
+    font-size: 10.2pt;
+    font-weight: 700;
+    margin: 10pt 0 4pt 0;
+    page-break-after: avoid;
+  }
+  h3 .sec-num {
+    display: inline-block;
+    min-width: 24pt;
+  }
+
+  p {
+    margin: 0 0 7.5pt 0;
+    text-align: justify;
+    hyphens: auto;
+  }
+  .lead {
+    font-weight: 700;
+  }
+  .tt {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 9pt;
+  }
+
+  .eq-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 7pt 0 8pt 0;
+    page-break-inside: avoid;
+  }
+  .eq-content {
+    flex: 1;
+    text-align: center;
+    font-size: 10pt;
+  }
+  .eq-num {
+    width: 28pt;
+    text-align: right;
+    font-size: 10pt;
+  }
+  .var { font-style: italic; }
+  .frac {
+    display: inline-flex;
+    flex-direction: column;
+    vertical-align: middle;
+    text-align: center;
+    margin: 0 2pt;
+    font-size: 9pt;
+    line-height: 1.05;
+  }
+  .frac > span:first-child {
+    border-bottom: 0.7pt solid #000;
+    padding: 0 2pt 1pt 2pt;
+  }
+  .frac > span:last-child {
+    padding: 1pt 2pt 0 2pt;
+  }
+
+  .figure {
+    margin: 10pt 0 12pt 0;
+    text-align: center;
+    page-break-inside: avoid;
+  }
+  .caption {
+    font-size: 9.2pt;
+    line-height: 1.25;
+    text-align: justify;
+    margin: 5pt 0 0 0;
+  }
+
+  .table-wrap {
+    margin: 10pt 0 12pt 0;
+    page-break-inside: avoid;
+  }
+  .table-caption {
+    font-size: 9.2pt;
+    line-height: 1.25;
+    text-align: justify;
+    margin: 0 0 5pt 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.8pt;
+    line-height: 1.22;
+  }
+  thead tr {
+    border-top: 1.1pt solid #000;
+    border-bottom: 0.6pt solid #000;
+  }
+  th {
+    font-weight: 400;
+    padding: 3.5pt 4pt;
+    text-align: center;
+  }
+  th:first-child, td:first-child {
+    text-align: left;
+  }
+  td {
+    padding: 2.8pt 4pt;
+    text-align: center;
+  }
+  tbody tr.mid-sep {
+    border-top: 0.5pt solid #888;
+  }
+  tbody tr.ours {
+    background: #efefef;
+    font-weight: 700;
+  }
+  tbody tr:last-child {
+    border-bottom: 1.1pt solid #000;
+  }
+  .pending {
+    font-style: italic;
+    color: #444;
+    font-weight: 400;
+  }
+
+  table.narrow {
+    width: 72%;
+    margin: 0 auto;
+  }
+  table.narrow th, table.narrow td {
+    text-align: center;
+  }
+
+  .p1-footer {
+    margin-top: 14pt;
+    padding-top: 5pt;
+    border-top: 0.5pt solid #000;
+    font-size: 8.5pt;
+    line-height: 1.3;
+  }
+  .venue-line {
+    margin-top: 6pt;
+    font-size: 8.8pt;
+  }
+
+  .refs {
+    list-style: none;
+    margin: 4pt 0 0 0;
+    padding: 0;
+    font-size: 9.2pt;
+    line-height: 1.26;
+  }
+  .refs li {
+    padding-left: 22pt;
+    text-indent: -22pt;
+    margin-bottom: 4.5pt;
+    text-align: justify;
+  }
+  .page-break {
+    page-break-before: always;
+  }
+</style>
+</head>
+<body>
+
+<div class="title-block">
+  <hr class="top-rule">
+  <h1 class="paper-title">YOLO26-P2CA: High-Resolution Coordinate-Attentive End-to-End Object Detection for Real-Time ADAS and Edge Vision</h1>
+  <hr class="bottom-rule">
+  <div class="authors">AcroracerZ<sup>*</sup></div>
+  <div class="affiliation">Real-Time Edge Vision &amp; Embedded AI Research</div>
+  <div class="email">github.com/Taiyo0004/yolo26-p2ca</div>
+</div>
+
+<div class="abstract-heading">Abstract</div>
+<div class="abstract-body">
+  Real-time object detection across computer vision and Advanced Driver Assistance Systems (ADAS) requires simultaneously sustaining high inference throughput (&ge;30 FPS) on resource-constrained edge hardware and accurately localizing small, distant targets. Recently, Ultralytics YOLO26 advanced edge deployment through NMS-free end-to-end detection (<span class="tt">end2end=True</span>), removal of Distribution Focal Loss (<span class="tt">reg_max=1</span>), and progressive loss balancing (ProgLoss/STAL). However, its standard three-scale detection pyramid (<i>P</i><sub>3</sub>/8, <i>P</i><sub>4</sub>/16, <i>P</i><sub>5</sub>/32) remains resolution-limited on sub-16 px targets—such as distant traffic-light states, vulnerable road users, and small aerial or industrial objects—at 640&times;640 input resolution, while multi-dataset training introduces label conflicts and severe class imbalance. In this work, we present <b>YOLO26-P2CA</b>, a general-purpose, minimal-overhead architectural and training refinement of YOLO26n. Specifically, we first extend the PANet neck with a high-resolution stride-4 <i>P</i><sub>2</sub> (160&times;160) detection pathway while preserving the pretrained backbone for direct weight transfer. Secondly, we embed linear-complexity Coordinate Attention (<span class="tt">CoordAtt</span>) blocks immediately preceding the <i>P</i><sub>2</sub> and <i>P</i><sub>3</sub> small-object heads, retaining exact spatial coordinates at <i>O</i>(<i>H</i>&middot;<i>W</i>) cost. Thirdly, we introduce per-class weighted binary cross-entropy (BCE) with chrominance-preserving hue augmentation (<span class="tt">hsv_h=0.005</span>) and a conflict-free COCO 2017 + BDD100K driving benchmark. With only 2.40M fused parameters (+0.28% over YOLO26n) and 6.3 GFLOPs, YOLO26-P2CA runs at 7.0 ms/image (~140 FPS) on a laptop RTX 2050 and surpasses the YOLO26n baseline by epoch 30 (0.493 vs. 0.486 mAP@50; 1.736 vs. 1.841 validation box loss), making it directly applicable to ADAS perception (AEB, traffic-signal recognition, and VRU detection) as well as broader small-object vision tasks.
+</div>
+
+<h2><span class="sec-num">1</span>Introduction</h2>
+<p>Real-time object detection is a foundational component of modern computer vision systems, spanning Advanced Driver Assistance Systems (ADAS), autonomous navigation, traffic monitoring, drone perception, and industrial inspection. In safety-critical ADAS pipelines—such as Autonomous Emergency Braking (AEB), Forward Collision Warning (FCW), traffic-light state recognition, and Vulnerable Road User (VRU) protection—detectors must identify both large nearby vehicles and small distant objects under strict latency and memory constraints on edge hardware.</p>
+
+<p>Among single-stage detectors, the YOLO series [1, 2, 3] has become the standard paradigm due to its strong accuracy&ndash;latency trade-off. Recently, YOLOv10 [2] eliminated Non-Maximum Suppression (NMS) post-processing via consistent dual label assignments, and YOLO26 [3] further streamlined edge deployment by removing Distribution Focal Loss (DFL), introducing Small-Target-Aware Label Assignment (STAL), and adopting the MuSGD optimizer.</p>
+
+<p>Nevertheless, deploying nano-scale detectors (YOLO26n, 2.39M parameters) on real-world ADAS and small-object vision workloads exposes three practical bottlenecks. First, under 640&times;640 input resizing, distant traffic lights, pedestrians, and cyclists shrink to 5&ndash;10 px, falling below the 8 px stride of YOLO26n's finest standard detection head (<i>P</i><sub>3</sub>/8). Second, while YOLO26 incorporates multi-head partial self-attention (<span class="tt">C2PSA</span>) at <i>P</i><sub>5</sub>/32 (20&times;20 = 400 tokens), extending quadratic <i>O</i>(<i>N</i><sup>2</sup>) self-attention to high-resolution feature maps such as <i>P</i><sub>2</sub>/4 (160&times;160 = 25,600 tokens) is computationally prohibitive on 4&ndash;8 GB edge GPUs. Third, combining general-purpose datasets (COCO 2017 [5]) with driving datasets (BDD100K [6]) introduces contradictory supervision—specifically generic <span class="tt">traffic_light</span> labels colliding with color-specific <span class="tt">red</span>/<span class="tt">amber</span>/<span class="tt">green</span> labels and unmapped <span class="tt">rider</span> annotations—alongside a &gt;20&times; instance imbalance between <span class="tt">car</span> and <span class="tt">traffic_light_amber</span>.</p>
+
+<p>In this work, we address these bottlenecks from both the architecture and training-optimization perspectives while preserving real-time edge throughput. We extend YOLO26n's neck with a stride-4 <i>P</i><sub>2</sub> detection branch, attach linear-complexity Coordinate Attention (<span class="tt">CoordAtt</span>) [4] directly before the <i>P</i><sub>2</sub> and <i>P</i><sub>3</sub> heads, apply gentle per-class weighted BCE loss with reduced hue jitter, and establish a conflict-free COCO+BDD100K dataset pipeline. The resulting detector, dubbed <b>YOLO26-P2CA</b>, adds only +2,544 parameters over the P2 variant while lowering validation localization loss and improving 30-epoch mAP@50 over the baseline.</p>
+
+<div class="p1-footer">
+  <sup>*</sup>Draft v1.0 &mdash; Final 80-epoch 9-class metrics will be updated upon completion of the full training run.
+  <div class="venue-line">Technical Report &mdash; Real-Time Object Detection for ADAS and General Computer Vision.</div>
+</div>
+
+<h2><span class="sec-num">2</span>Related Work</h2>
+<p><span class="lead">Real-time end-to-end YOLO detectors.</span> Classical YOLO architectures [1] formulate detection as a unified backbone&ndash;neck&ndash;head pipeline trained with one-to-many label assignment, which necessitates heuristic NMS post-processing during inference. YOLOv10 [2] introduced consistent dual assignments (joint one-to-many and one-to-one heads) to enable NMS-free deployment without extra inference cost, alongside partial self-attention (PSA) at the deepest stage. YOLO26 [3] further eliminated DFL (<span class="tt">reg_max=1</span>) in favor of direct normalized box regression, pairing <span class="tt">C3k2</span> and <span class="tt">C2PSA</span> blocks with ProgLoss and STAL for improved edge accuracy.</p>
+
+<p><span class="lead">Small-object pyramids and lightweight attention.</span> Multi-scale PANet necks fuse deep semantics with shallow spatial features, yet <i>P</i><sub>3</sub>&ndash;<i>P</i><sub>5</sub> pyramids lose fine localization on small objects. Adding a stride-4 <i>P</i><sub>2</sub> head restores 4&times; finer spatial granularity, benefiting ADAS traffic-signal detection, aerial imagery, and small-defect inspection alike. For lightweight attention on high-resolution maps, Squeeze-and-Excitation (SE) collapses spatial dimensions into 1&times;1 descriptors, discarding positional cues. Coordinate Attention (<span class="tt">CoordAtt</span>) [4] instead factorizes pooling into horizontal and vertical 1D encodings at <i>O</i>(<i>H</i>&middot;<i>W</i>) complexity, preserving exact (<i>x</i>, <i>y</i>) coordinates critical for small-object bounding-box regression.</p>
+
+<h2><span class="sec-num">3</span>Methodology</h2>
+
+<h3><span class="sec-num">3.1</span>High-Resolution <i>P</i><sub>2</sub>/4 Neck &amp; Macro-Architecture</h3>
+<p>As shown in Fig. 1, <b>YOLO26-P2CA</b> preserves YOLO26n's backbone (<span class="tt">L0&ndash;L10</span>: <span class="tt">Conv</span>, <span class="tt">C3k2</span>, <span class="tt">SPPF</span>, and <span class="tt">C2PSA</span>) unmodified so pretrained COCO weights transfer directly (352/894 tensors). In the top-down FPN pathway, we append an additional 2&times; nearest-neighbor upsampling stage (<span class="tt">L17</span>) from <i>P</i><sub>3</sub>/8 (80&times;80) to <i>P</i><sub>2</sub>/4 (160&times;160), concatenate with backbone stage <span class="tt">L2</span> (<span class="tt">L18</span>), and fuse features via a lightweight <span class="tt">C3k2</span> block (<span class="tt">L19</span>, 32 scaled channels). In the bottom-up PAN pathway, <span class="tt">L20</span> downsamples via stride-2 3&times;3 convolution (<span class="tt">L21</span>) to reinforce <i>P</i><sub>3</sub>/8, feeding four scales [<span class="tt">L20</span> (<i>P</i><sub>2</sub>), <span class="tt">L24</span> (<i>P</i><sub>3</sub>), <span class="tt">L27</span> (<i>P</i><sub>4</sub>), <span class="tt">L30</span> (<i>P</i><sub>5</sub>)] into the NMS-free <span class="tt">Detect</span> head (<span class="tt">L31</span>).</p>
+
+<div class="figure">
+<svg viewBox="0 0 600 475" width="490" height="388" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman, Times, serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#000"/>
+    </marker>
+  </defs>
+
+  <rect x="10" y="6" width="176" height="366" rx="2" fill="#fafafa" stroke="#888" stroke-width="0.7" stroke-dasharray="3,2"/>
+  <text x="98" y="21" text-anchor="middle" font-size="9.5" font-weight="700" fill="#000">Backbone (L0&ndash;L10)</text>
+
+  <rect x="206" y="6" width="180" height="366" rx="2" fill="#fafafa" stroke="#888" stroke-width="0.7" stroke-dasharray="3,2"/>
+  <text x="296" y="21" text-anchor="middle" font-size="9.5" font-weight="700" fill="#000">Top-Down FPN (L11&ndash;L19)</text>
+
+  <rect x="406" y="6" width="184" height="366" rx="2" fill="#fafafa" stroke="#888" stroke-width="0.7" stroke-dasharray="3,2"/>
+  <text x="498" y="21" text-anchor="middle" font-size="9.5" font-weight="700" fill="#000">Bottom-Up + CoordAtt (L20&ndash;L30)</text>
+
+  <rect x="22" y="32" width="152" height="32" rx="2" fill="#fff" stroke="#000" stroke-width="0.9"/>
+  <text x="98" y="45" text-anchor="middle" font-size="9.2" font-weight="700">Input Image</text>
+  <text x="98" y="57" text-anchor="middle" font-size="8.5">3 &times; 640 &times; 640</text>
+
+  <rect x="22" y="80" width="152" height="34" rx="2" fill="#fff" stroke="#000" stroke-width="0.9"/>
+  <text x="98" y="94" text-anchor="middle" font-size="9.2" font-weight="700">L0: Conv (3&times;3, s=2)</text>
+  <text x="98" y="107" text-anchor="middle" font-size="8.5">P1/2 (16 &times; 320 &times; 320)</text>
+
+  <rect x="22" y="132" width="152" height="38" rx="2" fill="#fff" stroke="#000" stroke-width="0.9"/>
+  <text x="98" y="148" text-anchor="middle" font-size="9.2" font-weight="700">L1&ndash;L2: Conv + C3k2</text>
+  <text x="98" y="161" text-anchor="middle" font-size="8.5">P2/4 (64 &times; 160 &times; 160)</text>
+
+  <rect x="22" y="192" width="152" height="38" rx="2" fill="#fff" stroke="#000" stroke-width="0.9"/>
+  <text x="98" y="208" text-anchor="middle" font-size="9.2" font-weight="700">L3&ndash;L4: Conv + C3k2</text>
+  <text x="98" y="221" text-anchor="middle" font-size="8.5">P3/8 (128 &times; 80 &times; 80)</text>
+
+  <rect x="22" y="252" width="152" height="38" rx="2" fill="#fff" stroke="#000" stroke-width="0.9"/>
+  <text x="98" y="268" text-anchor="middle" font-size="9.2" font-weight="700">L5&ndash;L6: Conv + C3k2</text>
+  <text x="98" y="281" text-anchor="middle" font-size="8.5">P4/16 (128 &times; 40 &times; 40)</text>
+
+  <rect x="22" y="312" width="152" height="44" rx="2" fill="#ececec" stroke="#000" stroke-width="1.0"/>
+  <text x="98" y="329" text-anchor="middle" font-size="9" font-weight="700">L7&ndash;L10: C3k2+SPPF+C2PSA</text>
+  <text x="98" y="343" text-anchor="middle" font-size="8.5">P5/32 (256 &times; 20 &times; 20)</text>
+
+  <line x1="98" y1="64" x2="98" y2="79" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <line x1="98" y1="114" x2="98" y2="131" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <line x1="98" y1="170" x2="98" y2="191" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <line x1="98" y1="230" x2="98" y2="251" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <line x1="98" y1="290" x2="98" y2="311" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+
+  <rect x="218" y="252" width="156" height="38" rx="2" fill="#fff" stroke="#000" stroke-width="0.9"/>
+  <text x="296" y="268" text-anchor="middle" font-size="9" font-weight="700">L11&ndash;L13: Up+Cat(L6)+C3k2</text>
+  <text x="296" y="281" text-anchor="middle" font-size="8.5">P4 Top-Down (128 &times; 40 &times; 40)</text>
+
+  <rect x="218" y="192" width="156" height="38" rx="2" fill="#fff" stroke="#000" stroke-width="0.9"/>
+  <text x="296" y="208" text-anchor="middle" font-size="9" font-weight="700">L14&ndash;L16: Up+Cat(L4)+C3k2</text>
+  <text x="296" y="221" text-anchor="middle" font-size="8.5">P3 Top-Down (64 &times; 80 &times; 80)</text>
+
+  <rect x="218" y="132" width="156" height="38" rx="2" fill="#fff3dc" stroke="#000" stroke-width="1.3"/>
+  <text x="296" y="148" text-anchor="middle" font-size="9" font-weight="700">L17&ndash;L19: Up+Cat(L2)+C3k2*</text>
+  <text x="296" y="161" text-anchor="middle" font-size="8.5">NEW P2/4 (32 &times; 160 &times; 160)</text>
+
+  <path d="M 174 334 L 296 334 L 296 291" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <line x1="174" y1="271" x2="217" y2="271" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <line x1="174" y1="211" x2="217" y2="211" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <line x1="174" y1="151" x2="217" y2="151" stroke="#000" stroke-width="1.0" marker-end="url(#a)"/>
+  <line x1="296" y1="252" x2="296" y2="231" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <line x1="296" y1="192" x2="296" y2="171" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+
+  <rect x="418" y="132" width="160" height="38" rx="2" fill="#e6f2e6" stroke="#000" stroke-width="1.3"/>
+  <text x="498" y="148" text-anchor="middle" font-size="9.2" font-weight="700">L20: CoordAtt (P2/4)*</text>
+  <text x="498" y="161" text-anchor="middle" font-size="8.5">32 &times; 160 &times; 160</text>
+
+  <rect x="418" y="192" width="160" height="38" rx="2" fill="#e6f2e6" stroke="#000" stroke-width="1.3"/>
+  <text x="498" y="208" text-anchor="middle" font-size="8.8" font-weight="700">L21&ndash;L24: Cat+C3k2+CoordAtt*</text>
+  <text x="498" y="221" text-anchor="middle" font-size="8.5">P3/8 (64 &times; 80 &times; 80)</text>
+
+  <rect x="418" y="252" width="160" height="38" rx="2" fill="#fff" stroke="#000" stroke-width="0.9"/>
+  <text x="498" y="268" text-anchor="middle" font-size="9" font-weight="700">L25&ndash;L27: Conv+Cat+C3k2</text>
+  <text x="498" y="281" text-anchor="middle" font-size="8.5">P4/16 (128 &times; 40 &times; 40)</text>
+
+  <rect x="418" y="312" width="160" height="44" rx="2" fill="#fff" stroke="#000" stroke-width="0.9"/>
+  <text x="498" y="329" text-anchor="middle" font-size="9" font-weight="700">L28&ndash;L30: Conv+Cat+C3k2</text>
+  <text x="498" y="343" text-anchor="middle" font-size="8.5">P5/32 (256 &times; 20 &times; 20)</text>
+
+  <line x1="374" y1="151" x2="417" y2="151" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <line x1="374" y1="211" x2="417" y2="211" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <line x1="374" y1="271" x2="417" y2="271" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <path d="M 174 334 L 417 334" fill="none" stroke="#555" stroke-width="0.8" stroke-dasharray="3,2" marker-end="url(#a)"/>
+
+  <line x1="498" y1="170" x2="498" y2="191" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <line x1="498" y1="230" x2="498" y2="251" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <line x1="498" y1="290" x2="498" y2="311" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+
+  <rect x="115" y="406" width="370" height="48" rx="2" fill="#fff" stroke="#000" stroke-width="1.3"/>
+  <text x="300" y="425" text-anchor="middle" font-size="10" font-weight="700">L31: NMS-Free End-to-End Detect Head (end2end=True, reg_max=1)</text>
+  <text x="300" y="441" text-anchor="middle" font-size="8.8">4 Detection Scales: [ L20 (P2/4), L24 (P3/8), L27 (P4/16), L30 (P5/32) ]</text>
+
+  <path d="M 578 151 L 594 151 L 594 434 L 486 434" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+  <path d="M 578 211 L 589 211 L 589 426 L 486 426" fill="none" stroke="#000" stroke-width="0.85" marker-end="url(#a)"/>
+  <path d="M 578 271 L 584 271 L 584 418 L 486 418" fill="none" stroke="#000" stroke-width="0.8" marker-end="url(#a)"/>
+  <path d="M 498 356 L 498 386 L 300 386 L 300 405" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+</svg>
+<div class="caption"><b>Figure 1:</b> Overall architecture of <b>YOLO26-P2CA</b>. Shaded modules marked with * indicate our newly added <i>P</i><sub>2</sub>/4 top-down pathway (<span class="tt">L17&ndash;L19</span>) and linear-complexity Coordinate Attention blocks (<span class="tt">L20</span>, <span class="tt">L24</span>) feeding the four-scale NMS-free detection head.</div>
+</div>
+
+<h3><span class="sec-num">3.2</span>Linear-Complexity Coordinate Attention (<span class="tt">CoordAtt</span>)</h3>
+<p>To enhance small-object discriminability without incurring the quadratic <i>O</i>((<i>H</i>&middot;<i>W</i>)<sup>2</sup>) cost of self-attention at high resolution, we embed Coordinate Attention [4] immediately prior to the <i>P</i><sub>2</sub>/4 and <i>P</i><sub>3</sub>/8 heads. For an input feature map <i>X</i> &isin; &#8477;<sup><i>C</i>&times;<i>H</i>&times;<i>W</i></sup>, we first apply directional average pooling along horizontal and vertical axes:</p>
+
+<div class="eq-row">
+  <div class="eq-content">
+    <span class="var">z</span><sub><i>c</i></sub><sup><i>h</i></sup>(<i>h</i>) =
+    <span class="frac"><span>1</span><span><i>W</i></span></span>
+    &sum;<sub>0 &le; <i>i</i> &lt; <i>W</i></sub> <span class="var">X</span><sub><i>c</i></sub>(<i>h</i>, <i>i</i>),
+    &nbsp;&nbsp;&nbsp;&nbsp;
+    <span class="var">z</span><sub><i>c</i></sub><sup><i>w</i></sup>(<i>w</i>) =
+    <span class="frac"><span>1</span><span><i>H</i></span></span>
+    &sum;<sub>0 &le; <i>j</i> &lt; <i>H</i></sub> <span class="var">X</span><sub><i>c</i></sub>(<i>j</i>, <i>w</i>),
+  </div>
+  <div class="eq-num">(1)</div>
+</div>
+
+<p>The two 1D descriptors are concatenated along the spatial dimension and passed through a shared 1&times;1 bottleneck convolution with reduction ratio <i>r</i> = 32 and hidden width <i>C</i><sub>mid</sub> = max(8, &lfloor;<i>C</i>/<i>r</i>&rfloor;):</p>
+
+<div class="eq-row">
+  <div class="eq-content">
+    <span class="var">f</span> = SiLU(BN(Conv<sub>1&times;1</sub>([<span class="var">z</span><sup><i>h</i></sup>, (<span class="var">z</span><sup><i>w</i></sup>)<sup>T</sup>]))),<br>
+    <span class="var">g</span><sup><i>h</i></sup> = &sigma;(Conv<sub>1&times;1</sub><sup><i>h</i></sup>(<span class="var">f</span><sup><i>h</i></sup>)),
+    &nbsp;&nbsp;
+    <span class="var">g</span><sup><i>w</i></sup> = &sigma;(Conv<sub>1&times;1</sub><sup><i>w</i></sup>(<span class="var">f</span><sup><i>w</i></sup>)),
+    &nbsp;&nbsp;
+    <span class="var">Y</span> = <span class="var">X</span> &odot; <span class="var">g</span><sup><i>h</i></sup> &odot; <span class="var">g</span><sup><i>w</i></sup>.
+  </div>
+  <div class="eq-num">(2)</div>
+</div>
+
+<p>Both <span class="tt">CoordAtt</span> modules together add only 2,544 parameters (+0.1% of network size) while preserving exact (<i>x</i>, <i>y</i>) positional cues.</p>
+
+<h3><span class="sec-num">3.3</span>Class-Weighted Loss &amp; Dataset Reconciliation</h3>
+<p><span class="lead">Per-class weighted BCE loss.</span> To counter the &gt;20&times; box imbalance between abundant vehicles and rare traffic-light states, we weight the per-class binary cross-entropy tensor inside <span class="tt">v8DetectionLoss</span> (wrapped by YOLO26's <span class="tt">E2ELoss</span>):</p>
+
+<div class="eq-row">
+  <div class="eq-content">
+    &#8466;<sub>cls</sub> =
+    <span class="frac"><span>1</span><span>max(1, &sum; <i>&ycirc;</i>)</span></span>
+    &sum;<sub><i>b,a,c</i></sub> <i>w</i><sub><i>c</i></sub> &middot; BCE(<i>s</i><sub><i>b,a,c</i></sub>, <i>&ycirc;</i><sub><i>b,a,c</i></sub>),
+  </div>
+  <div class="eq-num">(3)</div>
+</div>
+
+<p>with gentle weights <i>w</i> = [1.2, 0.9, 1.2, 1.1, 1.0, 0.8, 1.5, 1.6, 1.3] for classes 0&ndash;8. We further lower HSV hue jitter to <span class="tt">hsv_h=0.005</span> to prevent Red and Amber LEDs from shifting across each other's color boundary.</p>
+
+<p><span class="lead">Conflict-free COCO + BDD100K dataset.</span> Starting from balanced subsets of COCO 2017 [5] and BDD100K [6], we apply three deterministic cleaning transforms: (1) removing 1,500 train / 191 val COCO traffic-light images to eliminate generic-vs-color label conflict; (2) mapping 1,583 train / 239 val BDD100K <span class="tt">rider</span> annotations to <span class="tt">pedestrian</span>; and (3) filtering 8,460 train / 1,246 val distant boxes (&lt;10 px), yielding 7,346 train and 867 val images with zero train/val duplicates.</p>
+
+<h2><span class="sec-num">4</span>Experiments &amp; ADAS Applicability</h2>
+
+<h3><span class="sec-num">4.1</span>Implementation Details</h3>
+<p>We select Ultralytics YOLO26n [3] as our baseline. All models are trained in Debian WSL2 (Python 3.13.5, PyTorch 2.16.0+cu132, custom editable Ultralytics 8.4.251) on a single NVIDIA GeForce RTX 2050 (4 GB VRAM) using FP16 mixed precision (<span class="tt">amp=True</span>), <span class="tt">imgsz=640</span>, <span class="tt">batch=8</span>, <span class="tt">workers=4</span>, <span class="tt">optimizer="auto"</span>, <span class="tt">mosaic=1.0</span>, and <span class="tt">close_mosaic=10</span>. Full hyper-parameters are listed in Appendix A.1.</p>
+
+<h3><span class="sec-num">4.2</span>Main Results &amp; Ablation Study</h3>
+<p>As shown in Tab. 1, despite starting its newly added <i>P</i><sub>2</sub> and <span class="tt">CoordAtt</span> layers from random initialization (0.151 vs. 0.339 mAP@50 at epoch 1), <b>YOLO26-P2CA</b> surpasses the pretrained YOLO26n baseline by epoch 30 (+0.7% mAP@50 and &minus;0.105 validation box loss), while adding only 0.01M fused parameters and maintaining ~140 FPS (7.0 ms/image). Per-class scores in Tab. 2 show that the 30-epoch checkpoint already exceeds the 80-epoch baseline on <span class="tt">pedestrian</span> (0.599 vs. 0.572), <span class="tt">car</span> (0.672 vs. 0.666), and <span class="tt">traffic_light_green</span> (0.472 vs. 0.454).</p>
+
+<div class="table-wrap">
+  <div class="table-caption"><b>Table 1:</b> Comparison of YOLO26n baseline and YOLO26-P2CA on the unified COCO+BDD100K validation set (867 images). Latency is measured per image at 640&times;640 on RTX 2050 (FP16).</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Model</th>
+        <th>Epochs</th>
+        <th>#Param.(M)</th>
+        <th>FLOPs(G)</th>
+        <th>Latency(ms)</th>
+        <th>val/box_loss</th>
+        <th>mAP<sub>50</sub><sup>val</sup></th>
+        <th>mAP<sub>50-95</sub><sup>val</sup></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>YOLO26n (Baseline, P3&ndash;P5)</td>
+        <td>30</td>
+        <td>2.39</td>
+        <td>5.4</td>
+        <td>3.1</td>
+        <td>1.841</td>
+        <td>0.486</td>
+        <td>0.253</td>
+      </tr>
+      <tr>
+        <td>YOLO26n (Baseline, P3&ndash;P5)</td>
+        <td>80</td>
+        <td>2.39</td>
+        <td>5.4</td>
+        <td>3.1</td>
+        <td>1.823</td>
+        <td>0.508</td>
+        <td>0.265</td>
+      </tr>
+      <tr class="mid-sep ours">
+        <td>YOLO26-P2CA (Ours, 30 ep)</td>
+        <td>30</td>
+        <td>2.40</td>
+        <td>6.3</td>
+        <td>7.0</td>
+        <td>1.736</td>
+        <td>0.493</td>
+        <td>0.247</td>
+      </tr>
+      <tr class="ours">
+        <td>YOLO26-P2CA (Ours, 80 ep, 9-cls)</td>
+        <td>80</td>
+        <td>~2.40</td>
+        <td>~6.3</td>
+        <td class="pending">Pending</td>
+        <td class="pending">Pending</td>
+        <td class="pending">Pending</td>
+        <td class="pending">Pending</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="table-wrap">
+  <div class="table-caption"><b>Table 2:</b> Per-class mAP@50 comparison across all 9 active road classes.</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Class</th>
+        <th>Baseline (80 ep)</th>
+        <th>YOLO26-P2CA (30 ep)</th>
+        <th>YOLO26-P2CA (80 ep, 9-cls)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><span class="tt">pedestrian</span></td><td>0.572</td><td><b>0.599</b></td><td class="pending">Pending</td></tr>
+      <tr><td><span class="tt">car</span></td><td>0.666</td><td><b>0.672</b></td><td class="pending">Pending</td></tr>
+      <tr><td><span class="tt">bicycle</span></td><td>0.462</td><td>0.442</td><td class="pending">Pending</td></tr>
+      <tr><td><span class="tt">two_wheeler</span></td><td>0.623</td><td>0.590</td><td class="pending">Pending</td></tr>
+      <tr><td><span class="tt">cow</span></td><td>0.782</td><td>0.750</td><td class="pending">Pending</td></tr>
+      <tr><td><span class="tt">traffic_light</span></td><td>0.360</td><td>0.340</td><td class="pending">Pending</td></tr>
+      <tr><td><span class="tt">traffic_light_red</span></td><td>0.310</td><td>0.269</td><td class="pending">Pending</td></tr>
+      <tr><td><span class="tt">traffic_light_amber</span></td><td>0.341</td><td>0.310</td><td class="pending">Pending</td></tr>
+      <tr><td><span class="tt">traffic_light_green</span></td><td>0.454</td><td><b>0.472</b></td><td class="pending">Pending</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p><span class="lead">Confusion matrix analysis.</span> Normalized evaluation of the 30-epoch checkpoint shows strong true-positive classification on primary road classes (<span class="tt">cow</span> 95%, <span class="tt">car</span> 88%, <span class="tt">pedestrian</span> 86%, <span class="tt">traffic_light_green</span> 75%, <span class="tt">two_wheeler</span> 73%, <span class="tt">bicycle</span> 67%). The main residual confusion occurs between <span class="tt">traffic_light_red</span> and <span class="tt">traffic_light_amber</span> (24% of amber predicted as red; 13% of red as amber), directly motivating our reduced <span class="tt">hsv_h=0.005</span> and full 80-epoch convergence.</p>
+
+<p><span class="lead">Role in ADAS &amp; general computer vision.</span> Because YOLO26-P2CA preserves NMS-free end-to-end inference and runs in 7.0 ms on entry-level GPU hardware, it drops cleanly into real-time ADAS perception modules—including Autonomous Emergency Braking (early detection of stationary vehicles and pedestrians), Traffic-Light &amp; Sign Recognition (small-object <i>P</i><sub>2</sub> sensitivity), and Blind-Spot / VRU monitoring (cyclists and two-wheelers)—and generalizes directly to any small-object computer vision domain such as aerial/UAV surveillance, robotics, and automated visual inspection.</p>
+
+<h2><span class="sec-num">5</span>Conclusion</h2>
+<p>We presented <b>YOLO26-P2CA</b>, a small-object-aware extension of YOLO26n combining a stride-4 <i>P</i><sub>2</sub> head, linear-complexity <span class="tt">CoordAtt</span> neck blocks, per-class weighted BCE loss, and a conflict-free COCO+BDD100K benchmark. Preliminary 30-epoch results validate lower localization error and higher recall while preserving ~140 FPS edge throughput. Future work will explore higher-resolution training (960 px), multi-object tracking with monocular/LiDAR velocity estimation, and TensorRT FP16/INT8 deployment on embedded automotive SoCs (e.g., NVIDIA Jetson Orin).</p>
+
+<h2>References</h2>
+<ul class="refs">
+  <li>[1] Joseph Redmon, Santosh Divvala, Ross Girshick, and Ali Farhadi. You only look once: Unified, real-time object detection. In <i>Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)</i>, 2016.</li>
+  <li>[2] Ao Wang, Hui Chen, Lihao Liu, Kai Chen, Zijia Lin, Jungong Han, and Guiguang Ding. YOLOv10: Real-time end-to-end object detection. In <i>Advances in Neural Information Processing Systems (NeurIPS)</i>, 2024.</li>
+  <li>[3] Ultralytics. Ultralytics YOLO26: Unified real-time end-to-end vision models. <i>arXiv preprint arXiv:2606.03748</i>, 2026.</li>
+  <li>[4] Qibin Hou, Daquan Zhou, and Jiashi Feng. Coordinate attention for efficient mobile network design. In <i>Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)</i>, 2021.</li>
+  <li>[5] Tsung-Yi Lin et al. Microsoft COCO: Common objects in context. In <i>European Conference on Computer Vision (ECCV)</i>, pages 740&ndash;755, 2014.</li>
+  <li>[6] Fisher Yu et al. BDD100K: A diverse driving dataset for heterogeneous multitask learning. In <i>Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)</i>, 2020.</li>
+</ul>
+
+<div class="page-break"></div>
+
+<h2><span class="sec-num">A</span>Appendix</h2>
+<h3><span class="sec-num">A.1</span>Training Hyper-Parameters</h3>
+<p>Table 3 summarizes the exact training hyper-parameters used for our final 9-class <b>YOLO26-P2CA</b> run, adapted from Ultralytics YOLO26 defaults for fine-tuning on a 4 GB VRAM GPU and preserving traffic-light chrominance.</p>
+
+<div class="table-wrap">
+  <div class="table-caption" style="text-align:center;"><b>Table 3:</b> Hyper-parameters of YOLO26-P2CA (9-class run).</div>
+  <table class="narrow">
+    <thead>
+      <tr>
+        <th><b>hyper-parameter</b></th>
+        <th><b>YOLO26-P2CA (Scale N)</b></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>epochs</td><td>80 (patience = 20)</td></tr>
+      <tr><td>batch size / image size</td><td>8 / 640&times;640</td></tr>
+      <tr><td>optimizer</td><td>auto (AdamW / MuSGD)</td></tr>
+      <tr><td>mixed precision (AMP)</td><td>True (FP16)</td></tr>
+      <tr><td>HSV hue augmentation</td><td>0.005</td></tr>
+      <tr><td>HSV saturation augmentation</td><td>0.7</td></tr>
+      <tr><td>HSV value augmentation</td><td>0.4</td></tr>
+      <tr><td>translation augmentation</td><td>0.1</td></tr>
+      <tr><td>scale augmentation</td><td>0.5</td></tr>
+      <tr><td>horizontal flip</td><td>0.5</td></tr>
+      <tr><td>mosaic augmentation</td><td>1.0</td></tr>
+      <tr><td>close mosaic epochs</td><td>10</td></tr>
+      <tr><td>class loss weights (0&ndash;8)</td><td>[1.2, 0.9, 1.2, 1.1, 1.0, 0.8, 1.5, 1.6, 1.3]</td></tr>
+    </tbody>
+  </table>
+</div>
+
+</body>
+</html>

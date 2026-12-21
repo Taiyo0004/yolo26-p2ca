@@ -1,0 +1,26 @@
+# Example multi-dataset YAML configuration for YOLO26-P2CA.
+# You do NOT need to merge datasets into a single folder — list each dataset's
+# images/train and images/val folders below and Ultralytics will automatically
+# load their matching labels/ folders.
+
+path: ./datasets
+train:
+  - coco_road/images/train
+  - bdd100k_road/images/train
+  # - custom_dataset/images/train   # Add more datasets here anytime
+val:
+  - coco_road/images/val
+  - bdd100k_road/images/val
+  # - custom_dataset/images/val
+
+nc: 9
+names:
+  0: pedestrian
+  1: car
+  2: bicycle
+  3: two_wheeler
+  4: cow
+  5: traffic_light
+  6: traffic_light_red
+  7: traffic_light_amber
+  8: traffic_light_green
